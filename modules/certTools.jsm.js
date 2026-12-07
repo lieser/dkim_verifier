@@ -454,7 +454,7 @@ let getBimiHashData = function(bimiCert) {
 /**
  * Takes a base 64 cert and checks, if the current time is in the validity period
  *
- * @param {String} cert string
+ * @param {String} cert b64 string
  * @param {Boolean} checkCRL
  * @returns {Promise<Boolean>} true if the certificate is valid concerning the current time
  */
@@ -465,7 +465,9 @@ let testCertValidity = async function testCertValidity(cert, checkCRL) {
 		|| getValidNotAfter(cert).getTime() < now
 		|| getValidNotBefore(cert).getTime() > now
 	) { return false; }
+	// if we don't check the revocation state, we're done here
 	if (!checkCRL) { return true; }
+
 	const crlUrls = certObj.getExtCRLDistributionPointsURI();
 	if (!crlUrls) {
 		log.warn("Certificate '" + getCommonName(cert) + "' doesn't contain CRL information");
@@ -480,10 +482,8 @@ let testCertValidity = async function testCertValidity(cert, checkCRL) {
 			if (crl.findRevCert(convertB64CerttoPEM(cert))) {
 				log.warn("The certificate has been revoked: " + getCommonName(cert));
 				return false;
-				// eslint-disable-next-line no-else-return
-			} else {
-				return true;
 			}
+			return true;
 		}
 	}
 	log.warn("Could not retrieve CRL data for certificate '" + getCommonName(cert) + "'");
@@ -504,77 +504,64 @@ let testCertValidity = async function testCertValidity(cert, checkCRL) {
  * @returns {Promise<Boolean>} true if the certificate chain is deemed valid and trusted
  */
 let testChainValidity = async function testChainValidity(certArray, caCerts, checkCRL) {
-	const caCertArray = [];
 	const certCandidateArray = [];
-	try {
-		// Create certificate candidates
-		for (const cert of certArray) {
-			const certObj = createX509CertObj(cert);
-			if (!certObj) { continue; }
-			// is any certificate expired (or revoked if checkCRL = true) => fail
-			if (!await testCertValidity(cert, checkCRL)) {
-				log.debug(`${getCommonName(cert)} is revoked or expired: ${getValidNotBefore(cert).toLocaleString()} - ${getValidNotAfter(cert).toLocaleString()}`);
-				return false;
-			}
-			certCandidateArray.push(certObj);
+
+	// putting valid certificates to certCandidateArray
+	let rootCA = getRootCACert(certArray);
+	for (let cert of certArray) {
+		// if the root CA is included in the chain, don't check revocation state, as a root CA doesn't contain CRL information
+		if (await testCertValidity(cert, checkCRL && cert !== rootCA)) {
+			certCandidateArray.push(cert);
 		}
-		// Create CA certificates
-		for (const cert of caCerts) {
-			const certObj = createX509CertObj(cert);
-			if (certObj) { caCertArray.push(certObj); }
-		}
-	} catch (error) {
-		log.error("Error creating or validating certificate objects from B64 certificate strings: " + error);
-		return false;
 	}
 
-	let endEntity = getEndEntitityCert(certArray);
-	// endEntity === null should never happen in a PKI scenario, as it means any cert is a CA
-	endEntity = endEntity ? endEntity : certArray[0];
-	let endEntityObj = createX509CertObj(endEntity);
-	let currentCert = endEntityObj;
+	const endEntity = getEndEntitityCert(certCandidateArray);
+	if (endEntity === null) { return false; }
+	let currentCert = createX509CertObj(endEntity);
 	let lastCert = null;
-
 	try {
-		// walk up the certificate chain
+		// walk up the certificate chain (all candidates are valid)
+		// do this, while a new issuing ca is found
 		while (lastCert !== currentCert) {
 			lastCert = currentCert;
 			const currentIssuer = currentCert.getIssuerString();
 			for (let i=0; i<certCandidateArray.length; i++) {
-				if (certCandidateArray[i].getSubjectString() === currentIssuer
-					 && currentCert.verifySignature(certCandidateArray[i].getPublicKey())
+				const testCandidate = createX509CertObj(certCandidateArray[i]);
+				if (testCandidate.getSubjectString() === currentIssuer
+					 && currentCert.verifySignature(testCandidate.getPublicKey())
 					) {
-					currentCert = certCandidateArray[i];
+					currentCert = testCandidate;
 					certCandidateArray.splice(i, 1);
 					break;
 				}
 			}
 		}
 		// check if the top certificate issued by a trusted CA
-		for (let caCert of caCertArray) {
+		for (let i=0; i<caCerts.length; i++) {
+			let testCA = createX509CertObj(caCerts[i]);
 			const currentIssuer = currentCert.getIssuerString();
-			if (caCert.getSubjectString() === currentIssuer
-				 && currentCert.verifySignature(caCert.getPublicKey())
+			if (testCA.getSubjectString() === currentIssuer
+				 && currentCert.verifySignature(testCA.getPublicKey())
 				) {
-				currentCert = caCert;
+				currentCert = testCA;
 				break;
 			}
 		}
 	} catch (error) {
-		log.error("Error building and validating certificat chain: " + error);
+		log.error("Error building and certificate chain: " + error);
 		return false;
 	}
 	// now, we should be at a CA cert of the trusted list, so test it
-	if (!caCertArray.some(ca => ca.hex === currentCert.hex)) {
+	if (!caCerts.some(ca => createX509CertObj(ca).hex === currentCert.hex)) {
 		log.debug(`Issuing CA ${getCommonName(RSA.hextob64(currentCert.hex))} / ${getFingerprint(RSA.hextob64(currentCert.hex))} is NOT TRUSTED!`);
 		return false;
 	}
 	// currentCert is in the trusted CA list, check if it is still valid
-	let caCert = RSA.hextob64(currentCert.hex);
+	const caCert = RSA.hextob64(currentCert.hex);
 	log.debug(`Trusted Certificate: ${getCommonName(caCert)} >> ${getCommonName(endEntity)}`);
 	// We check a root CA, which signs the CRL if it's compromised
 	if (!await testCertValidity(caCert, false)) {
-		log.debug(`${getCommonName(caCert)} is expired: ${getValidNotBefore(caCert).toLocaleString()} - ${getValidNotAfter(caCert).toLocaleString()}`);
+		log.warn(`${getCommonName(caCert)} is expired: ${getValidNotBefore(caCert).toLocaleString()} - ${getValidNotAfter(caCert).toLocaleString()}`);
 		return false;
 	}
 	return true;
