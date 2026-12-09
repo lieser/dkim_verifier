@@ -13,7 +13,7 @@
 
 // options for ESLint
 /* global Components, Services, atob */
-/* global Logging, stringEqual, encodeSVGtoBase64, fetchWebResource, blobToArrayBuffer */
+/* global Logging, stringEqual, encodeSVGtoBase64, fetchWebResource, blobToArrayBuffer, copy */
 /* exported EXPORTED_SYMBOLS, getHash, getFingerprint, getCommonName, getValidNotAfter, getValidNotBefore, getEndEntitityCert, getRootCACert, getBimiHashData, getBimiSVGData, getAlternativeDomainNames, getLogoTypeData, convertB64CerttoPEM, convertPEMtoB64Cert, convertPEMtoB64CertArray, createX509CertObj, testBIMICert, testPEMformat, testCertValidity, testChainValidity */
 
 "use strict";
@@ -456,11 +456,13 @@ let getBimiHashData = function(bimiCert) {
  *
  * @param {String} cert b64 string
  * @param {Boolean} checkCRL
+ * @param {String|null} caCert b64 string of the crl signing CA or null
  * @returns {Promise<Boolean>} true if the certificate is valid concerning the current time
  */
-let testCertValidity = async function testCertValidity(cert, checkCRL) {
+let testCertValidity = async function testCertValidity(cert, checkCRL, caCert) {
 	const now = Date.now();
 	const certObj = createX509CertObj(cert);
+	const caCertObj = caCert ? createX509CertObj(caCert) : null;
 	if (!certObj
 		|| getValidNotAfter(cert).getTime() < now
 		|| getValidNotBefore(cert).getTime() > now
@@ -479,6 +481,10 @@ let testCertValidity = async function testCertValidity(cert, checkCRL) {
 			const crlData = await blobToArrayBuffer(crlDataBlob);
 			const crlHexData = RSA.ArrayBuffertohex(crlData);
 			const crl = new RSA.X509CRL(crlHexData);
+			if (caCertObj && !crl.verifySignature(caCertObj.getPublicKey())) {
+				log.warn("The CRL signature is not valid");
+				return false;
+			}
 			if (crl.findRevCert(convertB64CerttoPEM(cert))) {
 				log.warn("The certificate has been revoked: " + getCommonName(cert));
 				return false;
@@ -504,33 +510,28 @@ let testCertValidity = async function testCertValidity(cert, checkCRL) {
  * @returns {Promise<Boolean>} true if the certificate chain is deemed valid and trusted
  */
 let testChainValidity = async function testChainValidity(certArray, caCerts, checkCRL) {
-	const certCandidateArray = [];
+	const certCandidateArray = copy(certArray);
+	const certChain = [];
 
-	// putting valid certificates to certCandidateArray
-	let rootCA = getRootCACert(certArray);
-	for (let cert of certArray) {
-		// if the root CA is included in the chain, don't check revocation state, as a root CA doesn't contain CRL information
-		if (await testCertValidity(cert, checkCRL && cert !== rootCA)) {
-			certCandidateArray.push(cert);
-		}
-	}
-
+	const rootCA = getRootCACert(certArray);
 	const endEntity = getEndEntitityCert(certCandidateArray);
 	if (endEntity === null) { return false; }
-	let currentCert = createX509CertObj(endEntity);
-	let lastCert = null;
+	certChain.push(endEntity);
+	let currentCertObj = createX509CertObj(endEntity);
+	let lastCertObj = null;
 	try {
-		// walk up the certificate chain (all candidates are valid)
+		// walk up the certificate chain
 		// do this, while a new issuing ca is found
-		while (lastCert !== currentCert) {
-			lastCert = currentCert;
-			const currentIssuer = currentCert.getIssuerString();
+		while (lastCertObj !== currentCertObj) {
+			lastCertObj = currentCertObj;
+			const currentIssuer = currentCertObj.getIssuerString();
 			for (let i=0; i<certCandidateArray.length; i++) {
 				const testCandidate = createX509CertObj(certCandidateArray[i]);
 				if (testCandidate.getSubjectString() === currentIssuer
-					 && currentCert.verifySignature(testCandidate.getPublicKey())
+					 && currentCertObj.verifySignature(testCandidate.getPublicKey())
 					) {
-					currentCert = testCandidate;
+					currentCertObj = testCandidate;
+					certChain.push(certCandidateArray[i]);
 					certCandidateArray.splice(i, 1);
 					break;
 				}
@@ -538,12 +539,16 @@ let testChainValidity = async function testChainValidity(certArray, caCerts, che
 		}
 		// check if the top certificate issued by a trusted CA
 		for (let i=0; i<caCerts.length; i++) {
-			let testCA = createX509CertObj(caCerts[i]);
-			const currentIssuer = currentCert.getIssuerString();
-			if (testCA.getSubjectString() === currentIssuer
-				 && currentCert.verifySignature(testCA.getPublicKey())
+			let testCAObj = createX509CertObj(caCerts[i]);
+			const currentIssuer = currentCertObj.getIssuerString();
+			if (testCAObj.getSubjectString() === currentIssuer
+				 && currentCertObj.verifySignature(testCAObj.getPublicKey())
 				) {
-				currentCert = testCA;
+				currentCertObj = testCAObj;
+				if (!rootCA) {
+					// the root CA was not part of the given certArray, so push it to the chain
+					certChain.push(caCerts[i]);
+				}
 				break;
 			}
 		}
@@ -552,15 +557,22 @@ let testChainValidity = async function testChainValidity(certArray, caCerts, che
 		return false;
 	}
 	// now, we should be at a CA cert of the trusted list, so test it
-	if (!caCerts.some(ca => createX509CertObj(ca).hex === currentCert.hex)) {
-		log.debug(`Issuing CA ${getCommonName(RSA.hextob64(currentCert.hex))} / ${getFingerprint(RSA.hextob64(currentCert.hex))} is NOT TRUSTED!`);
+	if (!caCerts.some(ca => createX509CertObj(ca).hex === currentCertObj.hex)) {
+		log.debug(`Issuing CA ${getCommonName(RSA.hextob64(currentCertObj.hex))} / ${getFingerprint(RSA.hextob64(currentCertObj.hex))} is NOT TRUSTED!`);
 		return false;
 	}
-	// currentCert is in the trusted CA list, check if it is still valid
-	const caCert = RSA.hextob64(currentCert.hex);
+	// currentCertObj is in the trusted CA list, check if the chain is valid
+	const caCert = RSA.hextob64(currentCertObj.hex);
 	log.debug(`Trusted Certificate: ${getCommonName(caCert)} >> ${getCommonName(endEntity)}`);
-	// We check a root CA, which signs the CRL if it's compromised
-	if (!await testCertValidity(caCert, false)) {
+	// Walk up the chain, each CRL should be signed by the issuing CA
+	for (let i=0; i<certChain.length-1; i++) {
+		if (!await testCertValidity(certChain[i], checkCRL, certChain[i+1])) {
+			log.warn(`${getCommonName(certChain[i])} is expired or revoked: ${getValidNotBefore(certChain[i]).toLocaleString()} - ${getValidNotAfter(certChain[i]).toLocaleString()}`);
+			return false;
+		}
+	}
+	// The root CA does not contain crl information, as it would need to certify it's own revocation in case...
+	if (!await testCertValidity(caCert, false, null)) {
 		log.warn(`${getCommonName(caCert)} is expired: ${getValidNotBefore(caCert).toLocaleString()} - ${getValidNotAfter(caCert).toLocaleString()}`);
 		return false;
 	}
