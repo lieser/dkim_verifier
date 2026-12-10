@@ -563,7 +563,6 @@ let testChainValidity = async function testChainValidity(certArray, caCerts, che
 	}
 	// currentCertObj is in the trusted CA list, check if the chain is valid
 	const caCert = RSA.hextob64(currentCertObj.hex);
-	log.debug(`Trusted Certificate: ${getCommonName(caCert)} >> ${getCommonName(endEntity)}`);
 	// Walk up the chain, each CRL should be signed by the issuing CA
 	for (let i=0; i<certChain.length-1; i++) {
 		if (!await testCertValidity(certChain[i], checkCRL, certChain[i+1])) {
@@ -576,5 +575,6 @@ let testChainValidity = async function testChainValidity(certArray, caCerts, che
 		log.warn(`${getCommonName(caCert)} is expired: ${getValidNotBefore(caCert).toLocaleString()} - ${getValidNotAfter(caCert).toLocaleString()}`);
 		return false;
 	}
+	log.debug(`Trusted Certificate: ${getCommonName(caCert)} >> ${getCommonName(endEntity)}`);
 	return true;
 };
