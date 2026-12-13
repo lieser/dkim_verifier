@@ -14,7 +14,7 @@
  * This software is licensed under the terms of the MIT License.
  * https://kjur.github.io/jsrsasign/license/
  *
- * The above copyright and license notice shall be 
+ * The above copyright and license notice shall be
  * included in all copies or substantial portions of the Software.
  */
 
@@ -116,7 +116,7 @@ function pss_mgf1_str(seed, len, hash) {
  * @return returns hexadecimal string of signature value.
  */
 RSAKey.prototype.signPSS = function(s, hashAlg, sLen) {
-    var hashFunc = function(sHex) { return KJUR.crypto.Util.hashHex(sHex, hashAlg); } 
+    var hashFunc = function(sHex) { return KJUR.crypto.Util.hashHex(sHex, hashAlg); }
     var hHash = hashFunc(rstrtohex(s));
 
     if (sLen === undefined) sLen = -1;
@@ -147,7 +147,7 @@ RSAKey.prototype.signWithMessageHashPSS = function(hHash, hashAlg, sLen) {
     var emBits = this.n.bitLength() - 1;
     var emLen = Math.ceil(emBits / 8);
     var i;
-    var hashFunc = function(sHex) { return KJUR.crypto.Util.hashHex(sHex, hashAlg); } 
+    var hashFunc = function(sHex) { return KJUR.crypto.Util.hashHex(sHex, hashAlg); }
 
     if (sLen === -1 || sLen === undefined) {
         sLen = hLen; // same as hash length
@@ -256,9 +256,9 @@ RSAKey.prototype.verify = function(sMsg, hSig, info) {
     var hDecryptedSig = biDecryptedSig.toString(16);
     if (hDecryptedSig.length + 3 != keySize / 4) return false;
     var hDigestInfo = hDecryptedSig.replace(/^1f+00/, '');
-    var digestInfoAry = 
+    var digestInfoAry =
 	_rsasign_getAlgNameAndHashFromHexDisgestInfo(hDigestInfo);
-  
+
     if (digestInfoAry.length == 0) return false;
     var algName = digestInfoAry[0];
     info.algName = algName;
@@ -291,7 +291,7 @@ RSAKey.prototype.verifyWithMessageHash = function(sHashHex, hSig) {
     var biDecryptedSig = this.doPublic(biSig);
     var hDigestInfo = biDecryptedSig.toString(16).replace(/^1f+00/, '');
     var digestInfoAry = _rsasign_getAlgNameAndHashFromHexDisgestInfo(hDigestInfo);
-  
+
     if (digestInfoAry.length == 0) return false;
     var algName = digestInfoAry[0];
     var diHashValue = digestInfoAry[1];

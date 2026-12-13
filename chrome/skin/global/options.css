@@ -3,6 +3,11 @@ checkbox {white-space: pre;}
 	text-align: end;
 }
 
+#paneDisplay #colorPanel label.header {
+	background-image: none;
+	padding: 0px;
+}
+
 .colorpicker-button-menupopup, .colorpicker-button-menupopup * {
 	-moz-user-select: none !important;
 }

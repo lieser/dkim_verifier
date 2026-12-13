@@ -12,9 +12,9 @@
  */
 
 // options for ESLint
-/* global Components, FileUtils, NetUtil, Services, btoa, setTimeout */
+/* global Components, FileUtils, NetUtil, FileReader, Services, btoa, atob, setTimeout */
 /* global Logging */
-/* exported EXPORTED_SYMBOLS, addrIsInDomain, addrIsInDomain2, domainIsInDomain, getBaseDomainFromAddr, getDomainFromAddr, encodeBase64Url, PREF, readStringFrom, stringEndsWith, stringEqual, copy, toType, tryGetString, tryGetFormattedString, writeStringToTmpFile, DKIM_SigError, DKIM_TempError, DKIM_Error, sleep */
+/* exported EXPORTED_SYMBOLS, addrIsInDomain, addrIsInDomain2, domainIsInDomain, getBaseDomainFromAddr, getDomainFromAddr, getLocalPartFromAddr, encodeBase64Url, encodeSVGtoBase64, PREF, readStringFrom, fetchWebResource, blobToArrayBuffer, blobToText, stringEndsWith, stringEqual, copy, toType, tryGetString, tryGetFormattedString, writeStringToTmpFile, DKIM_SigError, DKIM_TempError, DKIM_Error, sleep */
 
 "use strict";
 
@@ -26,9 +26,14 @@ var EXPORTED_SYMBOLS = [
 	"domainIsInDomain",
 	"getBaseDomainFromAddr",
 	"getDomainFromAddr",
+	"getLocalPartFromAddr",
 	"encodeBase64Url",
+	"encodeSVGtoBase64",
 	"PREF",
 	"readStringFrom",
+	"fetchWebResource",
+	"blobToArrayBuffer",
+	"blobToText",
 	"stringEndsWith",
 	"stringEqual",
 	"copy",
@@ -115,6 +120,11 @@ const PREF = {
 				ICON: 2,
 			}
 		}
+	},
+	BIMI: {
+		OFF: 0,
+		MAIL: 1,
+		MAIL_ONLINE: 2,
 	}
 };
 
@@ -249,6 +259,17 @@ function getDomainFromAddr(addr) {
 }
 
 /**
+ * Returns the local part for an e-mail address
+ *
+ * @param {String} addr
+ *
+ * @returns {String}
+ */
+function getLocalPartFromAddr(addr) {
+	return addr.slice(0, addr.indexOf("@"));
+}
+
+/**
  * Base 64 Encoding with URL and Filename Safe Alphabet.
  *
  * Defined in <https://datatracker.ietf.org/doc/html/rfc4648#section-5>.
@@ -265,6 +286,40 @@ function encodeBase64Url(data, omitPadding) {
 		encoded = encoded.replace(new RegExp("=", "g"), "");
 	}
 	return encoded;
+}
+
+/**
+ * Returns a Base64 encoded SVG image or null if the input can't be converted
+ * Supports RAW SVG text and SVGZ
+ *
+ * @param {string} input
+ * @returns {string|null}
+ */
+function encodeSVGtoBase64(input) {
+	let binaryString = input;
+	// if input is base64, convert to binaryString
+	if (input.match(/^[A-Za-z0-9+/]*={0,2}$/) && input.length % 4 === 0) {
+		binaryString = atob(binaryString);
+	}
+	// simple test, since some images are SVGZ, which can't be displayed
+	const bytes = new Uint8Array(binaryString.length);
+	for (let i = 0; i < binaryString.length; i++) {
+		bytes[i] = binaryString.charCodeAt(i);
+	}
+	if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+		const GZIP = {};
+		Services.scriptloader.loadSubScript("resource://dkim_verifier_3p/pako/pako_inflate.es5.js", GZIP, "UTF-8");
+		let svgText = GZIP.pako.inflate(bytes, { to: 'string' });
+		if (svgText && svgText.toLowerCase().includes("</svg>")) {
+			return btoa(svgText);
+		}
+	} else {
+		// assuming raw SVG image
+		if (binaryString && binaryString.toLowerCase().includes("</svg>")) {
+			return btoa(binaryString);
+		}
+	}
+	return null;
 }
 
 /**
@@ -303,6 +358,72 @@ function readStringFrom(aSource) {
 	});
 
 	return defer.promise;
+}
+
+/**
+ * Fetches data from an URL and returns a data blob
+ *
+ * @param {String} url The resource to download
+ * @returns {Promise<Blob|null>}
+ */
+function fetchWebResource(url) {
+	return new Promise((resolve, reject) => {
+		// @ts-expect-error
+		const XMLHttpRequest = Components.Constructor("@mozilla.org/xmlextras/xmlhttprequest;1", "nsIXMLHttpRequest");
+		const xhr = new XMLHttpRequest();
+		xhr.responseType = "blob";
+		xhr.open("GET", url);
+
+		xhr.onload = function() {
+			if (this.status >= 200 && this.status < 300) {
+				resolve(this.response);
+			} else {
+				log.error("HTTP error " + this.status + ": " + this.statusText);
+				// eslint-disable-next-line prefer-promise-reject-errors
+				reject(null);
+			}
+		};
+
+		xhr.onerror = function() {
+			log.error("Error while trying to fetch data from " + url);
+			// eslint-disable-next-line prefer-promise-reject-errors
+			reject(null);
+		};
+
+		xhr.send();
+	});
+}
+
+/*
+ * decodes a data blob to an UTF8-String
+ *
+ * @param {Blob} data blob (downloaded with fetchAsBlob)
+ * @returns {Promise<String|null>}
+ */
+function blobToText(blob) {
+	return new Promise((resolve, reject) => {
+		let reader = new FileReader();
+		reader.onload = () => resolve(reader.result);
+		// eslint-disable-next-line prefer-promise-reject-errors
+		reader.onerror = () => reject(null);
+		reader.readAsText(blob, "UTF-8");
+	});
+}
+
+/*
+ * decodes a data blob to an ArrayBuffer
+ *
+ * @param {Blob} data blob (downloaded with fetchAsBlob)
+ * @returns {Promise<arrayBuffer|null>}
+ */
+function blobToArrayBuffer(blob) {
+	return new Promise((resolve, reject) => {
+		let reader = new FileReader();
+		reader.onload = () => resolve(reader.result);
+		// eslint-disable-next-line prefer-promise-reject-errors
+		reader.onerror = () => reject(null);
+		reader.readAsArrayBuffer(blob);
+	});
 }
 
 /**
