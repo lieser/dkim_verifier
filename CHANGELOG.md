@@ -4,12 +4,16 @@
 
 All notable changes to this project will be documented in this file.
 
-## Unreleased
+## 6.4.1 (2026-12-13)
 
 ### Fixes
 
 - DoH resolver: support DNS responses that also contain a DNAME record.
 - JSDNS resolver: support DNS responses that also contain a DNAME record.
+
+### Other
+
+- Updated default rules and favicons.
 
 ## 6.4.0 (2026-10-20)
 
