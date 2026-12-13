@@ -363,7 +363,7 @@ let getAlternativeDomainNames = function(bimiCert) {
 /**
  * Returns the logotype data of a BIMI cert
  *
-	 * For information about the Logotype extension, look at
+ * For information about the Logotype extension, look at
  * See https://datatracker.ietf.org/doc/html/rfc3709.html
  *
  * @param {String} bimiCert
