@@ -380,6 +380,12 @@
 			"ruletype": "NEUTRAL",
 			"priority": "DEFAULT_RULE_NEUTRAL"
 		}, {
+			"domain": "atelier-color.de",
+			"addr": "*",
+			"sdid": "atelier-color.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
 			"domain": "attestation.app",
 			"addr": "*",
 			"sdid": "attestation.app",
@@ -746,6 +752,12 @@
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
+			"domain": "brick-manufacture.de",
+			"addr": "*",
+			"sdid": "brick-manufacture.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
 			"domain": "bricklink.com",
 			"addr": "*",
 			"sdid": "bricklink.com",
@@ -815,6 +827,12 @@
 			"domain": "bundestag.de",
 			"addr": "*",
 			"sdid": "bundestag.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
+			"domain": "bundesarchiv.de",
+			"addr": "*",
+			"sdid": "bundesarchiv.de",
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
@@ -1049,6 +1067,12 @@
 			"domain": "credit-agricole.it",
 			"addr": "*",
 			"sdid": "credit-agricole.it",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
+			"domain": "crimstone.de",
+			"addr": "*",
+			"sdid": "crimstone.de",
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
@@ -1343,6 +1367,12 @@
 			"domain": "dm.de",
 			"addr": "*",
 			"sdid": "dm.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
+			"domain": "dmmib.de",
+			"addr": "*",
+			"sdid": "dmmib.de",
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
@@ -2396,6 +2426,12 @@
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
+			"domain": "heise-conferences.de",
+			"addr": "*@info.heise-conferences.de",
+			"sdid": "heise-conferences.de info.heise-conferences.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL_2"
+		}, {
 			"domain": "hekatron.de",
 			"addr": "*",
 			"sdid": "hekatron.de",
@@ -2606,6 +2642,12 @@
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
+			"domain": "init.de",
+			"addr": "*@service.init.de",
+			"sdid": "init.de service.init.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL_2"
+		}, {
 			"domain": "innn.it",
 			"addr": "*",
 			"sdid": "innn.it",
@@ -2648,6 +2690,12 @@
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
+			"domain": "ippen-digital.de",
+			"addr": "*",
+			"sdid": "ippen-digital.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
 			"domain": "ippen.media",
 			"addr": "*",
 			"sdid": "ippen.media",
@@ -2672,9 +2720,27 @@
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL_2"
 		}, {
+			"domain": "jako.com",
+			"addr": "*",
+			"sdid": "jako.com",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
 			"domain": "jameda.de",
 			"addr": "*",
 			"sdid": "jameda.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
+			"domain": "jamborepair.de",
+			"addr": "*",
+			"sdid": "jamborepair.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
+			"domain": "jimdo.com",
+			"addr": "*",
+			"sdid": "jimdo.com",
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
@@ -2804,6 +2870,12 @@
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
+			"domain": "koerber-stiftung.de",
+			"addr": "*",
+			"sdid": "koerber-stiftung.de koerberstiftung.onmicrosoft.com",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
 			"domain": "korian.de",
 			"addr": "*",
 			"sdid": "korian.de",
@@ -2911,6 +2983,12 @@
 			"sdid": "pdg.lbl.gov",
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL_2"
+		}, {
+			"domain": "lbv.de",
+			"addr": "*",
+			"sdid": "lbv.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
 		}, {
 			"domain": "leagueoflegends.com",
 			"addr": "*@email.leagueoflegends.com",
@@ -3050,6 +3128,12 @@
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL_2"
 		}, {
+			"domain": "luxurybricks.de",
+			"addr": "*",
+			"sdid": "luxurybricks.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
 			"domain": "macuser.de",
 			"addr": "*",
 			"sdid": "macuser.de",
@@ -3095,6 +3179,12 @@
 			"domain": "mastercard.com",
 			"addr": "*",
 			"sdid": "mastercard.com",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
+			"domain": "maz-gruppe.de",
+			"addr": "*",
+			"sdid": "maz-gruppe.de mazgruppe.onmicrosoft.com",
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
@@ -3740,6 +3830,12 @@
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL_2"
 		}, {
+			"domain": "patchletter.com",
+			"addr": "*@notify.patchletter.com",
+			"sdid": "patchletter.com notify.patchletter.com",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL_2"
+		}, {
 			"domain": "payback.de",
 			"addr": "*",
 			"sdid": "payback.de",
@@ -3938,6 +4034,12 @@
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
+			"domain": "pruef-demos.de",
+			"addr": "*",
+			"sdid": "pruef-demos.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
 			"domain": "psd-muenchen.de",
 			"addr": "*",
 			"sdid": "psd-muenchen.de",
@@ -4007,6 +4109,12 @@
 			"domain": "quokamail.de",
 			"addr": "*",
 			"sdid": "quokamail.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
+			"domain": "radiologische-allianz.de",
+			"addr": "*",
+			"sdid": "radiologische-allianz.de",
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
@@ -4304,6 +4412,12 @@
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
+			"domain": "senioren-ratgeber.de",
+			"addr": "*",
+			"sdid": "senioren-ratgeber.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
 			"domain": "seiko.de",
 			"addr": "*",
 			"sdid": "seiko.de",
@@ -4514,6 +4628,12 @@
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
+			"domain": "sparkasse.de",
+			"addr": "*",
+			"sdid": "sparkasse.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
 			"domain": "spd.plus",
 			"addr": "*",
 			"sdid": "spd.plus",
@@ -4652,6 +4772,24 @@
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
+			"domain": "storytile.net",
+			"addr": "*",
+			"sdid": "storytile.net",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
+			"domain": "strato.com",
+			"addr": "*@news.strato.com",
+			"sdid": "strato.com news.strato.com",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL_2"
+		}, {
+			"domain": "strato.nl",
+			"addr": "*",
+			"sdid": "strato.nl",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
 			"domain": "stripe.com",
 			"addr": "*",
 			"sdid": "stripe.com",
@@ -4730,11 +4868,23 @@
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL"
 		}, {
+			"domain": "taz.de",
+			"addr": "*",
+			"sdid": "taz.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
+		}, {
 			"domain": "tchibo.de",
 			"addr": "*@news.tchibo.de",
 			"sdid": "tchibo.de news.tchibo.de",
 			"ruletype": "ALL",
 			"priority": "DEFAULT_RULE_ALL_2"
+		}, {
+			"domain": "teamhub.de",
+			"addr": "*",
+			"sdid": "teamhub.de",
+			"ruletype": "ALL",
+			"priority": "DEFAULT_RULE_ALL"
 		}, {
 			"domain": "teburio.de",
 			"addr": "*@mg.teburio.de",
