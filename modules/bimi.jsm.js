@@ -169,7 +169,7 @@ let BIMI = (function() {
 	 * @param {string} domain
 	 * @return {Promise<BimiRecord|undefined>}
 	 */
-	let _fetchBimiRecord = async function(selector, domain) {
+	let _fetchBimiRecord = async function _fetchBimiRecord(selector, domain) {
 		try {
 			let dnsResult = await DNS.resolve(`${selector}._bimi.${domain}`, "TXT");
 			if (dnsResult && dnsResult.data) {
@@ -180,6 +180,43 @@ let BIMI = (function() {
 			log.error(`Error resolving ${selector}._bimi.${domain}`);
 		}
 		return undefined;
+	};
+
+	/*
+	 * Normalizes a local part for building a BIMI selector
+	 * @param {string} localpart
+	 * @return {string|null}
+	 */
+	let _normalizeLocalPart = function _normalizeLocalPart(localpart) {
+		let normalizedLocalPart = localpart.split('+')[0];
+		normalizedLocalPart = normalizedLocalPart.replace(/[_.]+/g, '-');
+		normalizedLocalPart = normalizedLocalPart.replace(/^-+|-+$/g,'');
+		if (normalizedLocalPart.length >= 64
+			|| !normalizedLocalPart.match(/^[a-zA-Z0-9-]+$/)
+			) { normalizedLocalPart = null; }
+		log.debug("Normalized local part is: " + normalizedLocalPart);
+		return normalizedLocalPart;
+	};
+
+	/*
+	 * Returns the BIMI record for a combination of selector, normalized local part and domain
+	 * @param {string} bimiSelector
+	 * @param {string|null} normalizedLocalPart
+	 * @param {string} domain
+	 * @return {Promise<BimiRecord|undefined>}
+	 */
+	let _determineBimiRecord = async function _determineBimiRecord(bimiSelector, normalizedLocalPart, domain) {
+		let parsedBimiRecord = await _fetchBimiRecord(bimiSelector, domain);
+		// Check for local part selectors and use them
+		if (parsedBimiRecord
+			&& normalizedLocalPart
+			&& parsedBimiRecord.localPartSelectors.includes(normalizedLocalPart)
+			) {
+			let parsedBimiRecordLocalpart = await _fetchBimiRecord(normalizedLocalPart, domain);
+			// BIMI specification has a fall back if the local part record doesn't exist
+			if (parsedBimiRecordLocalpart) { parsedBimiRecord = parsedBimiRecordLocalpart; }
+		}
+		return parsedBimiRecord;
 	};
 
 	/*
@@ -236,7 +273,7 @@ let BIMI = (function() {
 		 * @param {String} from
 		 * @returns {Promise<Boolean>}
 		 */
-		checkBasicRequirementsForBIMI: async function (dkimSigResults, from) {
+		checkBasicRequirementsForBIMI: async function checkBasicRequirementsForBIMI(dkimSigResults, from) {
 			// BIMI enabled, there's a valid dkim signature
 			// There's no favicon or BIMI logo should replace internal favicon
 			return prefs.getIntPref("enable") > PREF.BIMI.OFF
@@ -302,10 +339,13 @@ let BIMI = (function() {
 		*
 		* @param {dkimSigResultV2[]} dkimSigResults - result of the dkim verification
 		* @param {Object} msg
-		* @returns {Promise<String|Null>}
+		* @returns {Promise<String|null>}
 		*/
 		getBimiIndicatorOnline: async function getBimiIndicatorOnline(dkimSigResults, msg) {
 			let domain = getDomainFromAddr(msg.from).toLowerCase();
+			let fromAddrLocal = _normalizeLocalPart(getLocalPartFromAddr(msg.from).toLowerCase());
+			let bimiSelector = _getBimiSelector(msg.headerFields, dkimSigResults[0]);
+
 			// Lookup BIMI logo in cache
 			log.debug("Try to get BIMI logo for " + domain);
 			let cachedBimiIndicator = await BIMIDB.getBimiIndicator(domain);
@@ -316,28 +356,22 @@ let BIMI = (function() {
 
 			// Lookup Online
 			if (prefs.getIntPref("enable") < PREF.BIMI.MAIL_ONLINE) { return null; }
-			let fromAddrLocal = getLocalPartFromAddr(msg.from).toLowerCase();
-			let bimiSelector = _getBimiSelector(msg.headerFields, dkimSigResults[0]);
-			let parsedBimiRecord = await _fetchBimiRecord(bimiSelector, domain);
-			// Check for local part selectors and use them
-			if (parsedBimiRecord && parsedBimiRecord.localPartSelectors.includes(fromAddrLocal)) {
-				bimiSelector = fromAddrLocal;
-				parsedBimiRecord = await _fetchBimiRecord(bimiSelector, domain);
-			}
-			// Check organizational domain if no other BIMI record is found
 			let orgDomain = null;
+
+			let parsedBimiRecord = await _determineBimiRecord(bimiSelector, fromAddrLocal, domain);
 			if (!parsedBimiRecord) {
 				orgDomain = getBaseDomainFromAddr(msg.from).toLowerCase();
-				parsedBimiRecord = await _fetchBimiRecord(bimiSelector, orgDomain);
-				// Check for local part selectors in organizational domain
-				if (parsedBimiRecord && parsedBimiRecord.localPartSelectors.includes(fromAddrLocal)) {
-					bimiSelector = fromAddrLocal;
-					parsedBimiRecord = await _fetchBimiRecord(bimiSelector, orgDomain);
-				}
+				parsedBimiRecord = await _determineBimiRecord(bimiSelector, fromAddrLocal, orgDomain);
 			}
 
 			// Only try to get the indicator if authorization information is present
-			if (!parsedBimiRecord || !parsedBimiRecord.authorization) { return null; }
+			// BIMI logos may only be fetched via HTTPS
+			// and an empty location specifies, that no logo should be displayed
+			if (!parsedBimiRecord
+				|| !parsedBimiRecord.authorization
+				|| parsedBimiRecord.location === ""
+				|| !parsedBimiRecord.location.toLowerCase().startsWith("https://")
+				) { return null; }
 
 			const dataBlob = await fetchWebResource(parsedBimiRecord.authorization);
 			const pemCertChain = dataBlob ? await blobToText(dataBlob) : [];
