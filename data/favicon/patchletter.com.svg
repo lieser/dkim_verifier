@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40">
+  <!--
+    Favicon = das 7f-Zeichen (Schale + Stamm = „p", zwei Chevrons = Versions-
+    Sprung nach oben) auf heller Kachel — Farbsatz wie public/brand/patchletter-mark.svg.
+
+    WARUM KACHEL STATT DURCHSICHTIG: Ein durchsichtiger Grund uebernimmt die
+    Farbe der Tab-Leiste, und ein Zeichen in Tinte (#1c1917) verschwindet dort
+    im Dunkelmodus fast vollstaendig (nachgemessen: nur die Chevrons blieben
+    sichtbar). Die naheliegende Rettung — `@media (prefers-color-scheme: dark)`
+    im SVG — laesst sich hier nicht pruefen und faellt bei fehlender
+    Unterstuetzung still auf ein unsichtbares Zeichen zurueck. Die Kachel ist
+    in jeder Leiste lesbar, ohne Zusicherung, die niemand nachmisst.
+
+    #fdfcfb statt reinem Weiss: derselbe Papierton wie die Seite selbst.
+  -->
+  <rect width="40" height="40" rx="9" fill="#fdfcfb"/>
+  <g transform="translate(20 20) scale(0.78) translate(-20 -20)" fill="none" stroke-width="4">
+    <circle cx="23" cy="21" r="8" stroke="#1c1917"/>
+    <path d="M13 36 L13 26" stroke="#1c1917" stroke-linecap="round"/>
+    <path d="M8 20 L13 15 L18 20" stroke="#4b53c2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8 10 L13 5 L18 10" stroke="#4b53c2" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
+  </g>
+</svg>
