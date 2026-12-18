@@ -11,6 +11,7 @@
  - A temporaray failure in any signature will prevent saving the authentication result (#381) (by dodmi)
 
 Backports (by dodmi):
+ - DNAME handling in JSDNS and DoH
  - DoH support (#595)
  - Allow unknown arh results with relaxed mode (#550)
  - Sorting of DMARC and SPF results (#542)
