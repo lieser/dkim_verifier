@@ -1002,7 +1002,44 @@ class DkimResetMessageListener {
 		}
 		const messageListener = new DkimResetMessageListener(window);
 		DkimResetMessageListener.#mapping.set(window, messageListener);
-		window.gMessageListeners.push(messageListener);
+		DkimResetMessageListener.#addMessageListener(window, messageListener);
+	}
+
+	/**
+	 * Add the message listener once gMessageListeners exists on the window.
+	 *
+	 * msgHdrView.js initializes gMessageListeners while about:message loads.
+	 * onLoadWindow can run before that, so wait for the message window load.
+	 *
+	 * @param {Window} window
+	 * @param {DkimResetMessageListener} messageListener
+	 * @returns {void}
+	 */
+	static #addMessageListener(window, messageListener) {
+		if (Array.isArray(window.gMessageListeners)) {
+			window.gMessageListeners.push(messageListener);
+			return;
+		}
+
+		const register = () => {
+			if (DkimResetMessageListener.#mapping.get(window) !== messageListener) {
+				return;
+			}
+			if (Array.isArray(window.gMessageListeners)) {
+				window.gMessageListeners.push(messageListener);
+			} else {
+				console.error("DkimResetMessageListener.register(): gMessageListeners is not available");
+			}
+		};
+		if (window.document?.readyState === "complete") {
+			register();
+			return;
+		}
+		if (typeof window.addEventListener === "function") {
+			window.addEventListener("load", register, { once: true });
+		} else {
+			console.error("DkimResetMessageListener.register(): gMessageListeners is not available");
+		}
 	}
 
 	/**
@@ -1017,11 +1054,14 @@ class DkimResetMessageListener {
 			console.error("MessageListener.unregister(): could not find a listener for the window");
 			return;
 		}
-		const pos = window.gMessageListeners.indexOf(listener);
-		if (pos === -1) {
-			console.error("MessageListener.unregister(): could not find the listener");
-		} else {
-			window.gMessageListeners.splice(pos, 1);
+		const listeners = window.gMessageListeners;
+		if (Array.isArray(listeners)) {
+			const pos = listeners.indexOf(listener);
+			if (pos === -1) {
+				console.error("MessageListener.unregister(): could not find the listener");
+			} else {
+				listeners.splice(pos, 1);
+			}
 		}
 		DkimResetMessageListener.#mapping.delete(window);
 	}
