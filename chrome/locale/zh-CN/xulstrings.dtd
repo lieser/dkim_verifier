@@ -46,4 +46,5 @@
 <!ENTITY treeviewBimiCAs.treecol.internal.label "Internal">
 
 <!ENTITY treeviewbimiIndicators.title "Cached BIMI logos">
+<!ENTITY treeviewBimiIndicators.treecol.identifier.label "Identifier">
 <!ENTITY treeviewBimiIndicators.treecol.domain.label "Domain">

@@ -53,4 +53,5 @@
 <!ENTITY treeviewBimiCAs.treecol.internal.label "Intern">
 
 <!ENTITY treeviewbimiIndicators.title "Gespeicherte BIMI-Logos">
+<!ENTITY treeviewBimiIndicators.treecol.identifier.label "Bezeichner">
 <!ENTITY treeviewBimiIndicators.treecol.domain.label "Domain">

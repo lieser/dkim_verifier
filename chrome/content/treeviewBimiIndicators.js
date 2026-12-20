@@ -53,7 +53,7 @@ function setView() {
 	let cssHideRule = "#hidden-indicator-tree { display:none }";
 	cssRules.insertRule(cssHideRule, cssRules.cssRules.length);
 
-	treeView = new BimiTreeView("dkimBimi.sqlite", "domains", ["domain","indicator"], null);
+	treeView = new BimiTreeView("dkimBimi.sqlite", "identifiers", ["identifier","domain","indicator"], null);
 	document.getElementById('my-tree').view = treeView;
 	columns = document.getElementById('my-tree').columns;
 }
@@ -66,16 +66,18 @@ function changeSelection() {
 
 async function removeBimiIndicator() {
 	"use strict";
+	let idCol = columns.getNamedColumn("identifier");
 	let domainCol = columns.getNamedColumn("domain");
 	let toRemove = [];
 	for (let i=0; i<treeView.rowCount; i++) {
 		if (treeView.selection.isSelected(i)) {
+			let id = treeView.getCellText(i, idCol);
 			let domain = treeView.getCellText(i, domainCol);
-			toRemove.push(domain);
+			toRemove.push([id, domain]);
 		}
 	}
 	for (const indicator of toRemove) {
-		await BIMIDB.removeBimiIndicator(indicator);
+		await BIMIDB.removeBimiIndicator(indicator[0], indicator[1]);
 	}
 	treeView.update(-1 * toRemove.length);
 	changeSelection();

@@ -232,21 +232,6 @@ let BIMI = (function() {
 	};
 
 	/**
-	 * Add all non wildcard domains from a bimi cert to the database
-	 *
-	 * @param {String} bimiCert
-	 * @param {String} indicator
-	 * @returns {Promise<void>}
-	 */
-	let _addAllSANtoDB = async function _addAllSANtoDB(bimiCert, indicator) {
-		for (const name of CERTTOOLS.getAlternativeDomainNames(bimiCert)) {
-			if (name.substring(0,2) !== "*.") {
-				await BIMIDB.addBimiIndicator(name, indicator);
-			}
-		}
-	};
-
-	/**
 	 * Checks requirements for BIMI certs
 	 * @param {String[]} b64Certs array of cert strings
 	 * @param {String} domain domain to check, if it's included in the BIMI cert's SAN field
@@ -344,11 +329,10 @@ let BIMI = (function() {
 		getBimiIndicatorOnline: async function getBimiIndicatorOnline(dkimSigResults, msg) {
 			let domain = getDomainFromAddr(msg.from).toLowerCase();
 			let fromAddrLocal = _normalizeLocalPart(getLocalPartFromAddr(msg.from).toLowerCase());
-			let bimiSelector = _getBimiSelector(msg.headerFields, dkimSigResults[0]);
 
 			// Lookup BIMI logo in cache
 			log.debug("Try to get BIMI logo for " + domain);
-			let cachedBimiIndicator = await BIMIDB.getBimiIndicator(domain);
+			let cachedBimiIndicator = await BIMIDB.getBimiIndicator(fromAddrLocal, domain);
 			if (cachedBimiIndicator) {
 				log.debug("Got BIMI logo from database");
 				return cachedBimiIndicator;
@@ -357,6 +341,7 @@ let BIMI = (function() {
 			// Lookup Online
 			if (prefs.getIntPref("enable") < PREF.BIMI.MAIL_ONLINE) { return null; }
 			let orgDomain = null;
+			let bimiSelector = _getBimiSelector(msg.headerFields, dkimSigResults[0]);
 
 			let parsedBimiRecord = await _determineBimiRecord(bimiSelector, fromAddrLocal, domain);
 			if (!parsedBimiRecord) {
@@ -400,9 +385,8 @@ let BIMI = (function() {
 				}
 			}
 
-			if (result && prefs.getBoolPref("cacheIndicators")) {
-				await BIMIDB.addBimiIndicator(domain, result); // in case of a wildcard san
-				_addAllSANtoDB(bimiCert, result);
+			if (result && fromAddrLocal && prefs.getBoolPref("cacheIndicators")) {
+				BIMIDB.addBimiIndicator(fromAddrLocal, domain, result);
 			}
 
 			return result;
@@ -439,7 +423,6 @@ let BIMIDB = (function() {
 			Logging.addAppenderTo("Sqlite.Connection." + BIMI_DB_NAME, "sql.");
 
 			const conn = await Sqlite.openConnection({path: BIMI_DB_NAME});
-
 			try {
 				// get version numbers
 				await conn.execute(
@@ -452,15 +435,14 @@ let BIMIDB = (function() {
 				const sqlRes = await conn.execute(
 					"SELECT * FROM version;"
 				);
-
-				const versionTable = { certs: 0, domains: 0, indicators: 0, caData: 0 };
+				const versionTable = { certs: 0, identifiers: 0, indicators: 0, caData: 0 };
 				sqlRes.forEach(function(element /*, index, array*/ ) {
 					switch(element.getResultByName("name")) {
 						case "TableCerts":
 							versionTable.certs = element.getResultByName("version");
 							break;
-						case "TableDomains":
-							versionTable.domains = element.getResultByName("version");
+						case "TableIdentifiers":
+							versionTable.identifiers = element.getResultByName("version");
 							break;
 						case "TableIndicators":
 							versionTable.indicators = element.getResultByName("version");
@@ -498,7 +480,7 @@ let BIMIDB = (function() {
 					throw new Error("unsupported version for table 'certs'");
 				}
 
-				// table indicator
+				// table indicators
 				if (versionTable.indicators === 0) {
 					// create table
 					await conn.execute(
@@ -521,26 +503,27 @@ let BIMIDB = (function() {
 					throw new Error("unsupported version for table 'indicators'");
 				}
 
-				// table domains
-				if (versionTable.domains === 0) {
+				// table identifiers
+				if (versionTable.identifiers === 0) {
 					// create table
 					await conn.execute(
-						"CREATE TABLE IF NOT EXISTS domains (\n" +
+						"CREATE TABLE IF NOT EXISTS identifiers (\n" +
+						"  identifier TEXT NOT NULL,\n" +
 						"  domain TEXT NOT NULL,\n" +
 						"  indicator INTEGER NOT NULL,\n" +
-						"  PRIMARY KEY (domain),\n" +
+						"  PRIMARY KEY (identifier, domain),\n" +
 						"  FOREIGN KEY (indicator) REFERENCES indicators(idx)\n" +
 						");"
 					);
 					// add version number
 					await conn.execute(
 						"INSERT INTO version (name, version)" +
-						"VALUES ('TableDomains', 1);"
+						"VALUES ('TableIdentifiers', 1);"
 					);
-					versionTable.domains = 1;
+					versionTable.identifiers = 1;
 				}
-				if (versionTable.domains > 1) {
-					throw new Error("unsupported version for table 'domains'");
+				if (versionTable.identifiers > 1) {
+					throw new Error("unsupported version for table 'identifiers'");
 				}
 
 				// import extensions BIMI CA certs
@@ -589,6 +572,7 @@ let BIMIDB = (function() {
 			} finally {
 				await conn.close();
 			}
+
 			dbInitializedDefer.resolve(true);
 			log.debug("DB initialized");
 			return true;
@@ -759,10 +743,11 @@ let BIMIDB = (function() {
 		/**
 		 * Gets a BIMI logo from the database
 		 *
+		 * @param {String} identifier
 		 * @param {String} domain
 		 * @returns {Promise<String|null>}
 		 */
-		getBimiIndicator: async function getBimiIndicator(domain) {
+		getBimiIndicator: async function getBimiIndicator(identifier, domain) {
 			// wait for DB init
 			await _initDB();
 			const conn = await Sqlite.openConnection({path: BIMI_DB_NAME});
@@ -772,10 +757,11 @@ let BIMIDB = (function() {
 			try {
 				sqlRes = await conn.execute(
 					"SELECT indicators.data, indicators.idx, indicators.insertedAt FROM\n" +
-					"domains INNER JOIN indicators ON domains.indicator = indicators.idx\n" +
+					"identifiers INNER JOIN indicators ON identifiers.indicator = indicators.idx\n" +
 					"WHERE\n" +
-					"  domains.domain = :domain;",
-					{ "domain": domain.toLowerCase() }
+					"  identifiers.identifier = :identifier" +
+					"  AND identifiers.domain = :domain;",
+					{ "identifier": identifier.toLowerCase(), "domain": domain.toLowerCase() }
 				);
 				if (sqlRes.length > 0) {
 					bimiIndicator = sqlRes[0].getResultByName("data");
@@ -786,7 +772,7 @@ let BIMIDB = (function() {
 						"  idx = :index;",
 						{ "index": sqlRes[0].getResultByName("idx") }
 					);
-					log.debug(`Found BIMI logo for ${domain}`);
+					log.debug(`Found BIMI logo for ${identifier}@${domain}`);
 					if (prefs.getIntPref("updateInterval") > 0) {
 						let inserted = new Date(sqlRes[0].getResultByName("insertedAt"));
 						let today = new Date();
@@ -805,11 +791,12 @@ let BIMIDB = (function() {
 		/**
 		 * Adds a BIMI logo to the database
 		 *
+		 * @param {String} identifier
 		 * @param {String} domain
 		 * @param {String} bimiIndicator
 		 * @returns {Promise<void>}
 		 */
-		addBimiIndicator: async function addBimiIndicator(domain, bimiIndicator) {
+		addBimiIndicator: async function addBimiIndicator(identifier, domain, bimiIndicator) {
 			// wait for DB init
 			await _initDB();
 			const conn = await Sqlite.openConnection({path: BIMI_DB_NAME});
@@ -858,9 +845,9 @@ let BIMIDB = (function() {
 				// update domain info
 				if (indIdx >= 0) {
 					await conn.execute(
-						"INSERT OR REPLACE INTO domains (domain, indicator)\n" +
-						"VALUES (:domain, :index);",
-						{ "domain": domain.toLowerCase(), "index": indIdx }
+						"INSERT OR REPLACE INTO identifiers (identifier, domain, indicator)\n" +
+						"VALUES (:identifier, :domain, :index);",
+						{ "identifier": identifier.toLowerCase(), "domain": domain.toLowerCase(), "index": indIdx }
 					);
 				}
 			} finally {
@@ -870,10 +857,11 @@ let BIMIDB = (function() {
 		/**
 		 * Removes a BIMI logo from the database
 		 *
+		 * @param {String} identifier
 		 * @param {String} domain
 		 * @returns {Promise<void>}
 		 */
-		removeBimiIndicator: async function removeBimiIndicator(domain) {
+		removeBimiIndicator: async function removeBimiIndicator(identifier, domain) {
 			// wait for DB init
 			await _initDB();
 			const conn = await Sqlite.openConnection({path: BIMI_DB_NAME});
@@ -882,20 +870,22 @@ let BIMIDB = (function() {
 				let indIdx = -1;
 				let sqlRes = [];
 				sqlRes = await conn.execute(
-					"SELECT indicator FROM domains\n" +
+					"SELECT indicator FROM identifiers\n" +
 					"WHERE\n" +
-					"  domain = :domain;",
-					{ "domain": domain.toLowerCase() }
+					"  identifier = :identifier" +
+					"  AND domain = :domain;",
+					{ "identifier": identifier.toLowerCase(), "domain": domain.toLowerCase() }
 				);
 				if (sqlRes.length > 0) { indIdx = sqlRes[0].getResultByName("indicator"); }
 				await conn.execute(
-					"DELETE FROM domains WHERE\n" +
-					"  domain = :domain;",
-					{ "domain": domain.toLowerCase() }
+					"DELETE FROM identifiers WHERE\n" +
+					"  identifier = :identifier" +
+					"  AND domain = :domain;",
+					{ "identifier": identifier.toLowerCase(), "domain": domain.toLowerCase() }
 				);
-				log.debug(`Removed ${domain}`);
+				log.debug(`Removed logo for ${identifier}@${domain}`);
 				let otherDomains = await conn.execute(
-					"SELECT domain FROM domains\n" +
+					"SELECT domain FROM identifiers\n" +
 					"WHERE\n" +
 					"  indicator = :index;",
 					{ "index": indIdx }
