@@ -349,7 +349,7 @@ class SQLiteTreeView {
 				throw new Error(`Table ${this.tableName} must exist`);
 			}
 
-			if ( treeBox.columns.count !== this.columns.length) {
+			if (treeBox.columns.count !== this.columns.length) {
 				throw new Error("Number of columns to be displayed must be the same as in the tree");
 			}
 

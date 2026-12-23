@@ -15,7 +15,7 @@
 
 // options for ESLint
 /* global Components, Services, MailServices */
-/* global Logging */
+/* global Logging, BIMI */
 /* global PREF, dkimStrings, tryGetFormattedString, addrIsInDomain, saveAuthResult, loadAuthResult, getARHResult */
 /* exported EXPORTED_SYMBOLS, authVerifier */
 
@@ -47,6 +47,7 @@ Cu.import("resource://dkim_verifier/arhVerifier.jsm.js");
 let DKIM = {};
 Cu.import("resource://dkim_verifier/dkimPolicy.jsm.js", DKIM);
 Cu.import("resource://dkim_verifier/dkimVerifier.jsm.js", DKIM);
+Cu.import("resource://dkim_verifier/bimi.jsm.js");
 
 // @ts-expect-error
 const PREF_BRANCH = "extensions.dkim_verifier.";
@@ -160,7 +161,7 @@ var authVerifier = {
 			}
 
 			// read Authentication-Results header
-			let arhResult = getARHResult(msgHdr, msg);
+			let arhResult = await getARHResult(msgHdr, msg);
 
 			if (arhResult) {
 				// sort signatures
@@ -205,6 +206,13 @@ var authVerifier = {
 					// verify DKIM signatures
 					let dkimResultV2 = await DKIM.Verifier.verify2(msg);
 					savedAuthResult.dkim = dkimResultV2.signatures;
+					if (!savedAuthResult.bimiIndicator) {
+						let bimiIndicator = await BIMI.checkBasicRequirementsForBIMI(dkimResultV2.signatures, msg.from) ? await BIMI.getBimiIndicatorOnline(dkimResultV2.signatures, msg) : undefined;
+						if (bimiIndicator) {
+							savedAuthResult.version = "3.1";
+							savedAuthResult.bimiIndicator = bimiIndicator;
+						}
+					}
 				} else {
 					savedAuthResult.dkim = [{version: "2.0", result: "none"}];
 				}
@@ -475,8 +483,7 @@ async function addFavicons(authResult, from, bimiIndicator) {
 			if (bimiIndicator && from && addrIsInDomain(from, authResult.dkim[i].sdid)) {
 				authResult.dkim[i].favicon = `data:image/svg+xml;base64,${bimiIndicator}`;
 			} else {
-			authResult.dkim[i].favicon =
-				await DKIM.Policy.getFavicon(authResult.dkim[i].sdid, authResult.dkim[i].auid, from);
+				authResult.dkim[i].favicon = await DKIM.Policy.getFavicon(authResult.dkim[i].sdid, authResult.dkim[i].auid, from);
 			}
 		}
 	}
