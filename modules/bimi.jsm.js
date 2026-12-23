@@ -386,7 +386,8 @@ let BIMI = (function() {
 			}
 
 			if (result && fromAddrLocal && prefs.getBoolPref("cacheIndicators")) {
-				BIMIDB.addBimiIndicator(fromAddrLocal, domain, result);
+				let validTill = CERTTOOLS.getValidNotAfter(bimiCert);
+				BIMIDB.addBimiIndicator(fromAddrLocal, domain, result, validTill);
 			}
 
 			return result;
@@ -488,6 +489,7 @@ let BIMIDB = (function() {
 						"  idx INTEGER NOT NULL,\n" +
 						"  insertedAt TEXT NOT NULL,\n" +
 						"  lastUsedAt TEXT NOT NULL,\n" +
+						"  validTill TEXT NOT NULL,\n" +
 						"  data TEXT NOT NULL,\n" +
 						"  PRIMARY KEY (idx)\n" +
 						");"
@@ -756,7 +758,7 @@ let BIMIDB = (function() {
 			let sqlRes = [];
 			try {
 				sqlRes = await conn.execute(
-					"SELECT indicators.data, indicators.idx, indicators.insertedAt FROM\n" +
+					"SELECT indicators.data, indicators.idx, indicators.insertedAt, indicators.validTill FROM\n" +
 					"identifiers INNER JOIN indicators ON identifiers.indicator = indicators.idx\n" +
 					"WHERE\n" +
 					"  identifiers.identifier = :identifier" +
@@ -773,13 +775,17 @@ let BIMIDB = (function() {
 						{ "index": sqlRes[0].getResultByName("idx") }
 					);
 					log.debug(`Found BIMI logo for ${identifier}@${domain}`);
-					if (prefs.getIntPref("updateInterval") > 0) {
-						let inserted = new Date(sqlRes[0].getResultByName("insertedAt"));
-						let today = new Date();
-						if ((today.getFullYear() - inserted.getFullYear()) * 12 + today.getMonth() - inserted.getMonth() > prefs.getIntPref("updateInterval")) {
-							bimiIndicator = null;
-							log.debug("BIMI logo is outdated, triggering refresh...");
-						}
+					let inserted = new Date(sqlRes[0].getResultByName("insertedAt"));
+					let validTill = new Date(sqlRes[0].getResultByName("validTill"));
+					let today = new Date();
+					let insertedSince = (today.getFullYear() - inserted.getFullYear()) * 12 + today.getMonth() - inserted.getMonth();
+					if (today > validTill
+						|| (prefs.getIntPref("updateInterval") > 0
+							&& insertedSince > prefs.getIntPref("updateInterval")
+							)
+						) {
+						bimiIndicator = null;
+						log.debug("BIMI logo is outdated, triggering refresh...");
 					}
 				}
 			} finally {
@@ -794,15 +800,17 @@ let BIMIDB = (function() {
 		 * @param {String} identifier
 		 * @param {String} domain
 		 * @param {String} bimiIndicator
+		 * @param {Date} validTill
 		 * @returns {Promise<void>}
 		 */
-		addBimiIndicator: async function addBimiIndicator(identifier, domain, bimiIndicator) {
+		addBimiIndicator: async function addBimiIndicator(identifier, domain, bimiIndicator, validTill) {
 			// wait for DB init
 			await _initDB();
 			const conn = await Sqlite.openConnection({path: BIMI_DB_NAME});
 
 			try {
 				let indIdx = -1;
+				let validTillStr = validTill.getFullYear() + "-" + (validTill.getMonth()+1) + "-" + validTill.getDate();
 				let sqlRes = [];
 				// test if image is already in DB
 				sqlRes = await conn.execute(
@@ -819,9 +827,10 @@ let BIMIDB = (function() {
 						"  SET data = :data,\n" +
 						"      insertedAt = DATE('now'),\n" +
 						"      lastUsedAt = DATE('now')\n" +
+						"      validTill = :validTill)\n" +
 						"WHERE\n" +
 						"  idx = :index;",
-						{ "index": indIdx, "data": bimiIndicator }
+						{ "index": indIdx, "data": bimiIndicator, "validTill": validTillStr }
 					);
 					log.debug("Updated BIMI logo");
 				} else {
@@ -836,9 +845,9 @@ let BIMIDB = (function() {
 					}
 					// inserting new BIMI logo
 					await conn.execute(
-						"INSERT INTO indicators (idx, insertedAt, lastUsedAt, data)\n" +
-						"VALUES (:index, DATE('now'), DATE('now'), :data);",
-						{ "index": indIdx, "data": bimiIndicator }
+						"INSERT INTO indicators (idx, insertedAt, lastUsedAt, validTill, data)\n" +
+						"VALUES (:index, DATE('now'), DATE('now'), :validTill, :data);",
+						{ "index": indIdx, "data": bimiIndicator, "validTill": validTillStr }
 					);
 					log.debug("Added new BIMI logo to database");
 				}

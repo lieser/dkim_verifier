@@ -85,7 +85,7 @@
 <!ENTITY display.bimi.cacheIndicators.label "Abgerufene BIMI-Logos zwischenspeichern">
 <!ENTITY display.bimi.updateInterval.label "BIMI-Logos erneut abrufen nach:">
 <!ENTITY display.bimi.updateInterval.value.0.label "nie">
-<!ENTITY display.bimi.updateMonths.label "Monaten">
+<!ENTITY display.bimi.updateMonths.label "Monaten oder Ablauf des Zertifikats">
 <!ENTITY display.bimi.checkRevocation.label "Sperrstatus der Zertifikate prüfen">
 <!ENTITY display.bimi.addUnknownCAs.label "Unbekannte Zertifizierungsstellen speichern">
 <!ENTITY display.bimi.unknownCAsHint.label "Hinweis: Den hinzugefügten Zertifizierungsstellen wird nicht automatisch vertraut">
