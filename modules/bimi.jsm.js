@@ -358,8 +358,13 @@ let BIMI = (function() {
 				|| !parsedBimiRecord.location.toLowerCase().startsWith("https://")
 				) { return null; }
 
-			const dataBlob = await fetchWebResource(parsedBimiRecord.authorization);
-			const pemCertChain = dataBlob ? await blobToText(dataBlob) : [];
+			let pemCertChain = [];
+			try {
+				const dataBlob = await fetchWebResource(parsedBimiRecord.authorization);
+				pemCertChain = await blobToText(dataBlob);
+			} catch (error) {
+				log.error(error);
+			}
 
 			// Testing certificates...
 			const b64Certs = CERTTOOLS.convertPEMtoB64CertArray(pemCertChain);
@@ -376,12 +381,14 @@ let BIMI = (function() {
 			// Fetching BIMI logo from internet and compare to hash
 			const svgHash = CERTTOOLS.getBimiHashData(bimiCert);
 			if (!result && svgHash.length > 0) {
-				const dataBlob = await fetchWebResource(parsedBimiRecord.location);
-				if (dataBlob) {
+				try {
+					const dataBlob = await fetchWebResource(parsedBimiRecord.location);
 					const bimiIndicator = await blobToText(dataBlob);
 					if (svgHash.some(entry => _compareHash(bimiIndicator, entry))) {
 						result = encodeSVGtoBase64(bimiIndicator);
 					}
+				} catch (error) {
+					log.error(error);
 				}
 			}
 
@@ -826,8 +833,8 @@ let BIMIDB = (function() {
 						"UPDATE indicators\n" +
 						"  SET data = :data,\n" +
 						"      insertedAt = DATE('now'),\n" +
-						"      lastUsedAt = DATE('now')\n" +
-						"      validTill = :validTill)\n" +
+						"      lastUsedAt = DATE('now'),\n" +
+						"      validTill = :validTill\n" +
 						"WHERE\n" +
 						"  idx = :index;",
 						{ "index": indIdx, "data": bimiIndicator, "validTill": validTillStr }

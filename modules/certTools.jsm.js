@@ -476,8 +476,8 @@ let testCertValidity = async function testCertValidity(cert, checkCRL, caCert) {
 		return true;
 	}
 	for (const crlUrl of crlUrls) {
-		const crlDataBlob = await fetchWebResource(crlUrl);
-		if (crlDataBlob) {
+		try {
+			const crlDataBlob = await fetchWebResource(crlUrl);
 			const crlData = await blobToArrayBuffer(crlDataBlob);
 			const crlHexData = RSA.ArrayBuffertohex(crlData);
 			const crl = new RSA.X509CRL(crlHexData);
@@ -490,6 +490,8 @@ let testCertValidity = async function testCertValidity(cert, checkCRL, caCert) {
 				return false;
 			}
 			return true;
+		} catch (error) {
+			log.error(error);
 		}
 	}
 	log.warn("Could not retrieve CRL data for certificate '" + getCommonName(cert) + "'");

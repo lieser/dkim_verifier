@@ -364,7 +364,8 @@ function readStringFrom(aSource) {
  * Fetches data from an URL and returns a data blob
  *
  * @param {String} url The resource to download
- * @returns {Promise<Blob|null>}
+ * @returns {Promise<Blob>}
+ * @throws DKIM_Error
  */
 function fetchWebResource(url) {
 	return new Promise((resolve, reject) => {
@@ -378,16 +379,12 @@ function fetchWebResource(url) {
 			if (this.status >= 200 && this.status < 300) {
 				resolve(this.response);
 			} else {
-				log.error("HTTP error " + this.status + ": " + this.statusText);
-				// eslint-disable-next-line prefer-promise-reject-errors
-				reject(null);
+				reject(new DKIM_Error("HTTP error " + this.status + ": " + this.statusText));
 			}
 		};
 
 		xhr.onerror = function() {
-			log.error("Error while trying to fetch data from " + url);
-			// eslint-disable-next-line prefer-promise-reject-errors
-			reject(null);
+			reject(new DKIM_Error("Error while trying to fetch data from " + url));
 		};
 
 		xhr.send();
@@ -398,14 +395,15 @@ function fetchWebResource(url) {
  * decodes a data blob to an UTF8-String
  *
  * @param {Blob} data blob (downloaded with fetchAsBlob)
- * @returns {Promise<String|null>}
+ * @returns {Promise<String>}
+ * @throws DKIM_Error
  */
 function blobToText(blob) {
 	return new Promise((resolve, reject) => {
 		let reader = new FileReader();
 		reader.onload = () => resolve(reader.result);
 		// eslint-disable-next-line prefer-promise-reject-errors
-		reader.onerror = () => reject(null);
+		reader.onerror = () => reject(new DKIM_Error("Bad content"));
 		reader.readAsText(blob, "UTF-8");
 	});
 }
@@ -414,14 +412,14 @@ function blobToText(blob) {
  * decodes a data blob to an ArrayBuffer
  *
  * @param {Blob} data blob (downloaded with fetchAsBlob)
- * @returns {Promise<arrayBuffer|null>}
+ * @returns {Promise<arrayBuffer>}
+ * @throws DKIM_Error
  */
 function blobToArrayBuffer(blob) {
 	return new Promise((resolve, reject) => {
 		let reader = new FileReader();
 		reader.onload = () => resolve(reader.result);
-		// eslint-disable-next-line prefer-promise-reject-errors
-		reader.onerror = () => reject(null);
+		reader.onerror = () => reject(new DKIM_Error("Bad content"));
 		reader.readAsArrayBuffer(blob);
 	});
 }
