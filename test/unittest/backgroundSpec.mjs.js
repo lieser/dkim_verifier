@@ -259,5 +259,19 @@ describe("background [unittest]", function () {
 			expect(fakeBrowser.dkimHeader.highlightFromAddress.called).to.be.false;
 			expect(fakeBrowser.dkimHeader.reset.called).to.be.false;
 		});
+
+		it("Tab is closed while the message is verified", async function () {
+			const msg = await fakeBrowser.messages.addMsg("rfc6376-A.2.eml");
+			await prefs.setValue("showDKIMHeader", 0);
+			const closedTab = sinon.fake.rejects(new Error("Invalid tab ID: 1"));
+			sinon.replace(fakeBrowser.dkimHeader, "setDkimHeaderResult", closedTab);
+			try {
+				await fakeBrowser.displayMsg(msg);
+			} finally {
+				sinon.restore();
+			}
+			expect(closedTab.calledOnce).to.be.true;
+			expect(fakeBrowser.dkimHeader.showDkimHeader.called).to.be.false;
+		});
 	});
 });

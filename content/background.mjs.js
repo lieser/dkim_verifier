@@ -147,6 +147,11 @@ async function verifyMessage(tabId, message) {
 			}
 		}
 	} catch (error) {
+		// The tab can be closed while we are still verifying the message
+		if (error instanceof Error && error.message.startsWith("Invalid tab ID:")) {
+			log.debug("Showing of DKIM result skipped because the tab was closed", error);
+			return;
+		}
 		log.fatal("Unexpected error during verifyMessage", error);
 		browser.dkimHeader.showDkimHeader(tabId, message.id, true);
 		browser.dkimHeader.setDkimHeaderResult(
