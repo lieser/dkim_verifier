@@ -4,6 +4,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+### Fixes
+
+- Do not report an internal error if a tab is closed while its message is being verified (#620).
+
 ## 6.4.1 (2026-12-13)
 
 ### Fixes
